@@ -11,6 +11,7 @@ import { GallerySection } from "@/components/GallerySection";
 import { MobileCtaBar } from "@/components/MobileCtaBar";
 import { KitSection } from "@/components/KitSection";
 import { FaqSection } from "@/components/FaqSection";
+import Marquee from "@/components/Marquee";
 import { RankingStrip } from "@/components/ranking/RankingStrip";
 
 // Regenera a página a cada minuto para acompanhar a virada dos lotes.
@@ -21,7 +22,7 @@ export default function HomePage() {
     <main className="min-h-screen bg-[#050505] pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0">
       <NavBar />
       <Hero />
-      <Marquee />
+      <Marquee words={["CORRA", "SUPERE", "VENÇA"]} />
       <ExperienceGridSection />
       <GallerySection />
       <RankingStrip />
@@ -34,24 +35,5 @@ export default function HomePage() {
       <RegistrationPopup />
       <MobileCtaBar />
     </main>
-  );
-}
-
-function Marquee() {
-  const words = Array.from({ length: 8 }, () => ["CORRA", "SUPERE", "VENÇA"]).flat();
-  return (
-    <div className="overflow-hidden border-y border-orange-500/30 bg-orange-500 py-3" aria-hidden="true">
-      <div className="marquee-track">
-        {[0, 1].map((copy) => (
-          <div key={copy} className="flex shrink-0">
-            {words.map((word, index) => (
-              <span key={index} className="heading-adventure px-6 text-xl text-black md:text-2xl">
-                {word} <span className="pl-6">•</span>
-              </span>
-            ))}
-          </div>
-        ))}
-      </div>
-    </div>
   );
 }

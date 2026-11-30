@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { TeamCrest } from "@/components/ranking/TeamCrest";
+import Marquee from "@/components/Marquee";
+import { EVENT } from "@/config/event";
 import { getRanking } from "@/lib/ranking";
 
 // Faixa da página inicial com os 3 primeiros do ranking (cidades ou equipes, a aba principal do momento).
@@ -16,10 +18,12 @@ export async function RankingStrip() {
   if (top.length < 3) return null;
 
   return (
+    <>
+    <Marquee words={[`RANKING ${EVENT.editionLabel.toUpperCase()}`]} />
     <section id="ranking" className="border-y border-white/10 bg-black px-4 py-10 md:py-14">
       <div className="mx-auto flex max-w-5xl flex-col gap-6 md:flex-row md:items-center md:justify-between">
         <div className="md:max-w-xs">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-orange-400">Ranking</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-orange-400">Ranking · {EVENT.editionLabel}</p>
           <h2 className="heading-adventure mt-2 text-3xl leading-none text-white md:text-4xl">
             Qual {byCity ? "cidade" : "equipe"} leva mais <span className="text-orange-500">Titans</span>?
           </h2>
@@ -58,5 +62,6 @@ export async function RankingStrip() {
         </Link>
       </div>
     </section>
+    </>
   );
 }
