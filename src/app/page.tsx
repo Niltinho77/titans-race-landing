@@ -22,7 +22,7 @@ export default function HomePage() {
     <main className="min-h-screen bg-[#050505] pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0">
       <NavBar />
       <Hero />
-      <Marquee words={["CORRA", "SUPERE", "VENÇA"]} />
+      <Marquee items={["CORRA", "SUPERE", "VENÇA"]} />
       <ExperienceGridSection />
       <GallerySection />
       <RankingStrip />
