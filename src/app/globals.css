@@ -66,13 +66,8 @@ body {
   to { transform: translate3d(-50%, 0, 0); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .marquee-track { animation: none; }
-  /* Sem animação: a faixa vira rolagem manual e mostra uma cópia só. */
-  .marquee-scrollable { overflow-x: auto; scrollbar-width: none; }
-  .marquee-scrollable::-webkit-scrollbar { display: none; }
-  .marquee-scrollable [data-dup] { display: none; }
-}
+/* As faixas continuam andando mesmo com "Reduzir movimento" ligado (decisão da organização):
+   é um deslize lento e só na horizontal, sem zoom nem paralaxe. */
 
 html {
   scroll-behavior: smooth;

@@ -63,13 +63,12 @@ export async function RankingStrip() {
       </span>
 
       <span
-        className="marquee-scrollable relative flex min-w-0 flex-1 items-center overflow-hidden py-3 [mask-image:linear-gradient(to_right,transparent,black_32px,black_calc(100%-32px),transparent)]"
+        className="relative flex min-w-0 flex-1 items-center overflow-hidden py-3 [mask-image:linear-gradient(to_right,transparent,black_32px,black_calc(100%-32px),transparent)]"
         aria-hidden="true"
       >
         <span className="marquee-track items-center" style={trackStyle}>
           {[0, 1, 2, 3].map((copy) => (
-            // data-dup: cópias que só existem para a animação (somem quando ela está desligada).
-            <span key={copy} data-dup={copy > 0 || undefined} className="flex shrink-0 items-center">
+            <span key={copy} className="flex shrink-0 items-center">
               {items}
             </span>
           ))}
