@@ -34,6 +34,20 @@ function Table({ rows, kind }: { rows: RankingRow[]; kind: Tab }) {
               <span className="min-w-0">
                 <span className="block truncate text-sm font-semibold text-white md:text-base">{row.name}</span>
                 {row.city && <span className="block truncate text-[11px] text-zinc-500">{row.city}</span>}
+                {row.teams && row.teams.length > 0 && (
+                  <span className="mt-1 flex flex-wrap gap-1.5">
+                    {row.teams.map((team) => (
+                      <span
+                        key={team.id}
+                        className="inline-flex max-w-full items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] py-0.5 pl-1 pr-2 text-[11px] text-zinc-300"
+                      >
+                        <TeamCrest name={team.name} logoUrl={team.logoUrl} size={14} />
+                        <span className="truncate">{team.name}</span>
+                        <span className="font-bold text-white">{team.athletes}</span>
+                      </span>
+                    ))}
+                  </span>
+                )}
               </span>
             </span>
             <span className="heading-adventure text-right text-xl text-white md:text-2xl">{row.athletes}</span>
@@ -53,13 +67,14 @@ function Empty({ kind }: { kind: Tab }) {
 }
 
 export function RankingTabs({ ranking }: { ranking: Ranking }) {
-  const [tab, setTab] = useState<Tab>("equipes");
+  const [tab, setTab] = useState<Tab>(ranking.mainTab);
+  const order: Tab[] = ranking.mainTab === "cidades" ? ["cidades", "equipes"] : ["equipes", "cidades"];
   const rows = tab === "equipes" ? ranking.teams : ranking.cities;
 
   return (
     <div>
       <div role="tablist" className="mb-4 inline-flex rounded-full border border-white/10 bg-zinc-950 p-1">
-        {(["equipes", "cidades"] as const).map((value) => (
+        {order.map((value) => (
           <button
             key={value}
             role="tab"

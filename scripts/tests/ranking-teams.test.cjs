@@ -118,6 +118,25 @@ test('aba Cidades conta a cidade do atleta, mesmo sem equipe', () => {
   assert.equal(ranking.cities[1].logoUrl, '/brasoes/uruguaiana.png');
 });
 
+test('cidade mostra as equipes dela (2+ atletas) e vira a aba principal com poucas equipes', () => {
+  const teams = [
+    team('a', 'Evolution Gym', { city: 'Santana do Livramento' }), team('b', 'Cross Rosul'), team('c', 'Solo'),
+    team('ind', 'Independentes', { isIndependent: true }),
+  ];
+  const ranking = buildRanking([
+    ...athletes(9, 'a', 'Alegrete'), ...athletes(3, 'b', 'Rosário do Sul'), ...athletes(1, 'b', 'Alegrete'),
+    ...athletes(1, 'c', 'Alegrete'), ...athletes(6, 'ind', 'Rosário do Sul'),
+  ], teams);
+  assert.equal(ranking.mainTab, 'cidades');
+  const byName = Object.fromEntries(ranking.cities.map((r) => [r.name, r.teams.map((t) => [t.name, t.athletes])]));
+  assert.deepEqual(plain(byName['Rosário do Sul']), [['Cross Rosul', 4]]); // maioria dos atletas
+  assert.deepEqual(plain(byName['Alegrete']), []); // Evolution Gym tem cidade cadastrada; "Solo" só tem 1
+  assert.equal(byName['Santana do Livramento'], undefined); // cidade sem 4 atletas não aparece
+
+  const many = buildRanking(['a', 'b', 'c', 'd', 'e'].flatMap((id) => athletes(4, id)), ['a', 'b', 'c', 'd', 'e'].map((id) => team(id, id)));
+  assert.equal(many.mainTab, 'equipes');
+});
+
 // --- equipe na inscrição (src/lib/teams.ts) ---
 function teamsWithDb(rows) {
   const db = { rows: rows.map((r) => ({ ...r })), created: [] };

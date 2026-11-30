@@ -18,6 +18,8 @@ export type RankingParticipant = {
   order: { status: string; asaasPaymentStatus: string | null; paidAt: Date | null; createdAt: Date };
 };
 
+export type CityTeam = { id: string; name: string; logoUrl: string | null; athletes: number };
+
 export type RankingRow = {
   position: number;
   id: string;
@@ -26,9 +28,11 @@ export type RankingRow = {
   logoUrl: string | null;
   athletes: number;
   podium: boolean;
+  teams?: CityTeam[]; // só nas cidades: equipes daquela cidade
 };
 
 export type Ranking = {
+  mainTab: "equipes" | "cidades";
   teams: RankingRow[];
   independents: { name: string; logoUrl: string | null; athletes: number } | null;
   cities: RankingRow[];
@@ -72,6 +76,7 @@ export function buildRanking(
   const teamCounts = new Map<string, number>();
   const cityCounts = new Map<string, number>();
   const reached = new Map<string, number>(); // "team:id" / "city:id" -> quando chegou ao número atual
+  const teamCityVotes = new Map<string, Map<string, number>>(); // equipe -> cidades dos atletas
   const add = (counts: Map<string, number>, key: string, id: string, time: number) => {
     counts.set(id, (counts.get(id) ?? 0) + 1);
     reached.set(key, Math.max(reached.get(key) ?? 0, time));
@@ -83,6 +88,24 @@ export function buildRanking(
     if (team) add(teamCounts, `team:${team.id}`, team.id, time);
     const city = findCity(participant.city);
     if (city) add(cityCounts, `city:${city.id}`, city.id, time);
+    if (team && city) {
+      const votes = teamCityVotes.get(team.id) ?? new Map<string, number>();
+      votes.set(city.id, (votes.get(city.id) ?? 0) + 1);
+      teamCityVotes.set(team.id, votes);
+    }
+  }
+
+  // Cidade da equipe: a cadastrada no painel; sem ela, a cidade da maioria dos atletas.
+  const teamsByCity = new Map<string, CityTeam[]>();
+  for (const [id, athletes] of teamCounts) {
+    const team = byId.get(id)!;
+    if (team.isIndependent || athletes < RANKING.cityTeamMin) continue;
+    const votes = Array.from(teamCityVotes.get(id) ?? []).sort((a, b) => b[1] - a[1]);
+    const cityId = findCity(team.city)?.id ?? votes[0]?.[0];
+    if (!cityId) continue;
+    const list = teamsByCity.get(cityId) ?? [];
+    list.push({ id, name: team.name, logoUrl: team.logoUrl, athletes });
+    teamsByCity.set(cityId, list);
   }
 
   const visible = (athletes: number) => athletes >= RANKING.minAthletes;
@@ -112,10 +135,14 @@ export function buildRanking(
         logoUrl: city.crest ?? null,
         athletes,
         reachedAt: reached.get(`city:${city.id}`) ?? 0,
+        teams: (teamsByCity.get(city.id) ?? []).sort(
+          (a, b) => b.athletes - a.athletes || a.name.localeCompare(b.name, "pt-BR"),
+        ),
       })),
   ).map((row) => ({ ...row, podium: false }));
 
   return {
+    mainTab: teamRows.length >= RANKING.teamsFirstFrom || cityRows.length === 0 ? "equipes" : "cidades",
     teams: teamRows,
     independents:
       independentTeam && visible(independentCount)

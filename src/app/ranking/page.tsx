@@ -33,7 +33,7 @@ export default async function RankingPage() {
             Titans Race · {EVENT.editionLabel} · {EVENT.shortDateLabel}
           </p>
           <h1 className="heading-adventure mt-2 text-4xl md:text-5xl">
-            Ranking de <span className="text-orange-500">equipes</span>
+            Quem leva mais <span className="text-orange-500">Titans</span>?
           </h1>
           <p className="mt-3 text-sm text-zinc-300 md:text-base">
             Qual academia, box ou grupo leva mais Titans para a arena? As {RANKING.podium} primeiras equipes ganham{" "}
