@@ -50,16 +50,24 @@ body {
 .marquee-track {
   display: flex;
   width: max-content;
-  animation: marquee 28s linear infinite;
+  animation: marquee var(--marquee-duration, 28s) linear infinite;
+  will-change: transform;
 }
 
+/* Pausa ao passar o mouse (para dar tempo de ler). */
+.marquee-pausable:hover .marquee-track { animation-play-state: paused; }
+
 @keyframes marquee {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .marquee-track { animation: none; }
+  /* Sem animação: a faixa vira rolagem manual e mostra uma cópia só. */
+  .marquee-scrollable { overflow-x: auto; scrollbar-width: none; }
+  .marquee-scrollable::-webkit-scrollbar { display: none; }
+  .marquee-scrollable [data-dup] { display: none; }
 }
 
 html {
