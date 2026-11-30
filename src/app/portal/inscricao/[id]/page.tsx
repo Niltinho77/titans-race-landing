@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import PortalHeader from "@/components/portal/PortalHeader";
 import EventCountdown from "@/components/portal/EventCountdown";
 import PortalDocuments from "@/components/portal/PortalDocuments";
+import PortalTeamCard from "@/components/portal/PortalTeamCard";
+import { RANKING, teamChangeIsOpen } from "@/config/ranking";
 import { getModalityById } from "@/config/checkout";
 import { prisma } from "@/lib/prisma";
 import { BRAZIL_TIME_ZONE } from "@/lib/dateTime";
@@ -39,6 +41,7 @@ export default async function ParticipantPortalPage({ params }: PageProps) {
     include: {
       order: true,
       extras: true,
+      team: { select: { name: true, logoUrl: true, isIndependent: true } },
       changeLogs: {
         orderBy: { createdAt: "desc" },
         take: 8,
@@ -98,6 +101,16 @@ export default async function ParticipantPortalPage({ params }: PageProps) {
       </section>
 
       <section className="mx-auto max-w-5xl px-3 py-6 sm:px-4 sm:py-8">
+        <div className="mb-5">
+          <PortalTeamCard
+            participantId={participant.id}
+            team={participant.team}
+            open={teamChangeIsOpen()}
+            closesLabel={RANKING.closesLabel}
+            podium={RANKING.podium}
+          />
+        </div>
+
         <div className="grid gap-3 border border-white/10 bg-zinc-950 p-4 text-xs text-zinc-400 sm:p-5 md:grid-cols-2">
           <p className="break-all">
             Pedido: <span className="font-mono text-zinc-200">{participant.orderId}</span>

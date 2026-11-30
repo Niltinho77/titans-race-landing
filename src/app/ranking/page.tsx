@@ -48,10 +48,10 @@ export default async function RankingPage() {
               Inscreva-se
             </Link>
             <Link
-              href="/minha-equipe"
+              href="/portal/minhas-inscricoes"
               className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/20 px-6 text-xs font-bold uppercase tracking-[0.16em] text-white transition hover:border-orange-500"
             >
-              Já sou inscrito: escolher equipe
+              Já sou inscrito: escolher no Portal do Atleta
             </Link>
           </div>
 

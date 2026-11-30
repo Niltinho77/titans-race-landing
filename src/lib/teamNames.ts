@@ -1,6 +1,6 @@
 // Regras de texto das equipes. Sem banco: usado no servidor e no navegador.
 
-// Escolha de equipe enviada pelo formulário (inscrição ou /minha-equipe).
+// Escolha de equipe enviada pelo formulário (inscrição ou Portal do Atleta).
 export type TeamChoice =
   | { teamId: string }
   | { independent: true }

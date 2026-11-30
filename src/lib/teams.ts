@@ -49,7 +49,7 @@ export async function resolveTeamChoice(choice: TeamChoice | null): Promise<stri
 }
 
 // Equipe de cada participante da inscrição. Nunca bloqueia o pedido: em qualquer erro,
-// o atleta fica sem equipe e escolhe depois em /minha-equipe.
+// o atleta fica sem equipe e escolhe depois no Portal do Atleta.
 // Sem escolha, quem usou o cupom de um grupo entra na equipe desse cupom.
 export async function resolveParticipantTeams(
   choices: unknown[],

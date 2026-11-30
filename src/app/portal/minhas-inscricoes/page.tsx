@@ -4,6 +4,8 @@ import { normalizeEmail, requirePortalUser } from "@/lib/portalAuth";
 import PortalHeader from "@/components/portal/PortalHeader";
 import EventCountdown from "@/components/portal/EventCountdown";
 import PortalDocuments from "@/components/portal/PortalDocuments";
+import PortalTeamCard from "@/components/portal/PortalTeamCard";
+import { RANKING, teamChangeIsOpen } from "@/config/ranking";
 import { getModalityById } from "@/config/checkout";
 import { EVENT } from "@/config/event";
 import { BRAZIL_TIME_ZONE } from "@/lib/dateTime";
@@ -36,11 +38,13 @@ export default async function MyRegistrationsPage() {
     include: {
       order: true,
       extras: true,
+      team: { select: { name: true, logoUrl: true, isIndependent: true } },
     },
     orderBy: { fullName: "asc" },
   });
 
   const primaryName = participants[0]?.fullName ?? user.name ?? "Atleta Titans";
+  const teamChangeOpen = teamChangeIsOpen();
 
   return (
     <main className="min-h-screen bg-black text-zinc-200">
@@ -88,6 +92,27 @@ export default async function MyRegistrationsPage() {
           className="pointer-events-none absolute right-4 top-6 hidden h-44 w-44 bg-contain bg-center bg-no-repeat opacity-20 md:block"
           style={{ backgroundImage: "url('/images/pag_usuario2.png')" }}
         />
+
+        {participants.length > 0 && (
+          <div className="mb-8 sm:mb-10">
+            <p className="mb-3 text-[10px] uppercase tracking-[0.25em] text-zinc-500 sm:text-[11px]">
+              {participants.length === 1 ? "Minha equipe" : "Equipes"}
+            </p>
+            <div className="grid gap-3">
+              {participants.map((participant) => (
+                <PortalTeamCard
+                  key={participant.id}
+                  participantId={participant.id}
+                  athleteName={participants.length > 1 ? participant.fullName : undefined}
+                  team={participant.team}
+                  open={teamChangeOpen}
+                  closesLabel={RANKING.closesLabel}
+                  podium={RANKING.podium}
+                />
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="mb-5 flex flex-col gap-2 sm:mb-6 md:flex-row md:items-end md:justify-between">
           <div>
@@ -145,6 +170,9 @@ export default async function MyRegistrationsPage() {
                       </p>
                       <p>
                         Inscri&ccedil;&atilde;o: <span className="text-zinc-200">{formatDate(participant.order.createdAt)}</span>
+                      </p>
+                      <p>
+                        Equipe: <span className="text-zinc-200">{participant.team?.name ?? "sem equipe"}</span>
                       </p>
                       <p>
                         Camiseta: <span className="text-zinc-200">{participant.tshirtSize}</span>

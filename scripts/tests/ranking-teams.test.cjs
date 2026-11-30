@@ -179,21 +179,22 @@ test('inscrição: equipe fundida leva para a principal; erro no banco não bloq
   assert.deepEqual(plain(await broken.resolveParticipantTeams([{ teamId: 'cmwwmjrmt016hto8kamlfc3rz' }, null], 'X')), [null, null]);
 });
 
-// --- /minha-equipe (src/app/api/teams/join/route.ts) ---
-function joinRoute({ participants = [], open = true } = {}) {
+// --- Portal do Atleta (src/app/api/portal/participants/[id]/team/route.ts) ---
+function portalTeamRoute({ participants = [], open = true, user = { id: 'u1', email: 'maria@example.test', role: 'PARTICIPANT' } } = {}) {
   const calls = { updates: [], logs: [] };
   const prisma = {
     participant: {
-      findMany: async ({ where }) => participants.filter((p) => p.cpf === where.cpf && p.email === where.email.equals),
-      updateMany: (args) => { calls.updates.push(args); return args; },
+      findFirst: async ({ where }) => participants.find((p) => p.id === where.id && (!where.email || p.email === where.email)) ?? null,
+      update: (args) => { calls.updates.push(args); return args; },
     },
-    participantChangeLog: { createMany: (args) => { calls.logs.push(args); return args; } },
-    team: { findUnique: async () => ({ name: 'MP Fit' }) },
+    participantChangeLog: { create: (args) => { calls.logs.push(args); return args; } },
+    team: { findUnique: async () => ({ id: 'mpfit', name: 'MP Fit', logoUrl: null }) },
     $transaction: async (ops) => ops,
   };
-  const route = load('src/app/api/teams/join/route.ts', {
+  const route = load('src/app/api/portal/participants/[id]/team/route.ts', {
     'next/server': { NextResponse: { json: (body, options) => ({ body, status: options?.status ?? 200 }) } },
     '@/lib/prisma': { prisma },
+    '@/lib/portalAuth': { requirePortalUser: async () => user, normalizeEmail: (e) => e.trim().toLowerCase() },
     '@/config/ranking': { RANKING: { closesLabel: '28/02' }, teamChangeIsOpen: () => open },
     '@/lib/teamNames': names,
     '@/lib/teams': { resolveTeamChoice: async () => 'mpfit' },
@@ -201,25 +202,43 @@ function joinRoute({ participants = [], open = true } = {}) {
   return { route, calls };
 }
 const req = (body) => ({ json: async () => body });
-const ATHLETE = { id: 'p1', fullName: 'Maria Souza', cpf: '12345678901', email: 'maria@example.test', teamId: null };
+const ctx = (id) => ({ params: Promise.resolve({ id }) });
+const ATHLETE = { id: 'p1', fullName: 'Maria Souza', email: 'maria@example.test', teamId: null };
 
-test('/minha-equipe: CPF + e-mail da inscrição escolhem a equipe e registram a troca', async () => {
-  const { route, calls } = joinRoute({ participants: [ATHLETE] });
-  const res = await route.POST(req({ cpf: '123.456.789-01', email: ' Maria@Example.test ', team: { teamId: 'cmwwmjrmt016hto8kamlfc3rz' } }));
+test('portal: atleta logado escolhe a equipe da própria inscrição e a troca fica registrada', async () => {
+  const { route, calls } = portalTeamRoute({ participants: [ATHLETE] });
+  const res = await route.PUT(req({ team: { teamId: 'cmwwmjrmt016hto8kamlfc3rz' } }), ctx('p1'));
   assert.equal(res.status, 200);
-  assert.deepEqual(plain(res.body), { firstName: 'Maria', teamName: 'MP Fit' });
-  assert.deepEqual(plain(calls.updates[0].where.id.in), ['p1']);
+  assert.deepEqual(plain(res.body), { team: { id: 'mpfit', name: 'MP Fit', logoUrl: null } });
+  assert.equal(calls.updates[0].where.id, 'p1');
   assert.equal(calls.updates[0].data.teamId, 'mpfit');
-  assert.equal(calls.logs[0].data[0].action, 'TEAM_CHANGE');
+  assert.equal(calls.logs[0].data.action, 'TEAM_CHANGE');
+  assert.equal(calls.logs[0].data.actorUserId, 'u1');
 });
 
-test('/minha-equipe: dados errados, escolha vazia e prazo encerrado', async () => {
-  const wrong = await joinRoute({ participants: [ATHLETE] }).route.POST(req({ cpf: '12345678901', email: 'outra@example.test', team: { independent: true } }));
-  assert.equal(wrong.status, 404);
-  const empty = await joinRoute({ participants: [ATHLETE] }).route.POST(req({ cpf: '12345678901', email: 'maria@example.test', team: {} }));
+test('portal: mesma equipe não gera troca no histórico', async () => {
+  const { route, calls } = portalTeamRoute({ participants: [{ ...ATHLETE, teamId: 'mpfit' }] });
+  const res = await route.PUT(req({ team: { independent: true } }), ctx('p1'));
+  assert.equal(res.status, 200);
+  assert.equal(calls.updates.length, 0);
+  assert.equal(calls.logs.length, 0);
+});
+
+test('portal: inscrição de outro e-mail, escolha vazia e prazo encerrado', async () => {
+  const other = await portalTeamRoute({ participants: [ATHLETE], user: { id: 'u2', email: 'joao@example.test', role: 'PARTICIPANT' } })
+    .route.PUT(req({ team: { independent: true } }), ctx('p1'));
+  assert.equal(other.status, 404);
+  const empty = await portalTeamRoute({ participants: [ATHLETE] }).route.PUT(req({ team: {} }), ctx('p1'));
   assert.equal(empty.status, 400);
-  const closed = await joinRoute({ participants: [ATHLETE], open: false }).route.POST(req({ cpf: '12345678901', email: 'maria@example.test', team: { independent: true } }));
+  const closed = await portalTeamRoute({ participants: [ATHLETE], open: false }).route.PUT(req({ team: { independent: true } }), ctx('p1'));
   assert.equal(closed.status, 403);
+});
+
+test('portal: admin ainda troca a equipe depois do prazo', async () => {
+  const admin = { id: 'a1', email: 'org@example.test', role: 'ADMIN' };
+  const res = await portalTeamRoute({ participants: [ATHLETE], open: false, user: admin })
+    .route.PUT(req({ team: { independent: true } }), ctx('p1'));
+  assert.equal(res.status, 200);
 });
 
 // --- painel /admin/equipes (src/lib/teamAdmin.ts e src/app/api/admin/teams/route.ts) ---
