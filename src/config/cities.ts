@@ -14,7 +14,7 @@ export type City = {
 
 export const CITIES: City[] = [
   { id: "alegrete", name: "Alegrete", crest: "/brasoes/alegrete.png" },
-  { id: "uruguaiana", name: "Uruguaiana" },
+  { id: "uruguaiana", name: "Uruguaiana", crest: "/brasoes/uruguaiana.png" },
   { id: "santana-do-livramento", name: "Santana do Livramento", aliases: ["livramento", "santana livramento", "sant ana do livramento"], crest: "/brasoes/santana-do-livramento.png" },
   { id: "itaqui", name: "Itaqui", crest: "/brasoes/itaqui.png" },
   { id: "sao-gabriel", name: "São Gabriel", crest: "/brasoes/sao-gabriel.png" },

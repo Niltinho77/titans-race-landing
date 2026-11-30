@@ -115,7 +115,7 @@ test('aba Cidades conta a cidade do atleta, mesmo sem equipe', () => {
     ...athletes(4, null, 'Uruguaiana RS'), ...athletes(9, null, 'Cidade Desconhecida'), ...athletes(3, null, 'Itaqui'),
   ], []);
   assert.deepEqual(plain(ranking.cities.map((r) => [r.position, r.name, r.athletes])), [[1, 'Santana do Livramento', 5], [2, 'Uruguaiana', 4]]);
-  assert.equal(ranking.cities[1].logoUrl, null); // Uruguaiana usa o escudo de iniciais
+  assert.equal(ranking.cities[1].logoUrl, '/brasoes/uruguaiana.png');
 });
 
 // --- equipe na inscrição (src/lib/teams.ts) ---
@@ -201,4 +201,85 @@ test('/minha-equipe: dados errados, escolha vazia e prazo encerrado', async () =
   assert.equal(empty.status, 400);
   const closed = await joinRoute({ participants: [ATHLETE], open: false }).route.POST(req({ cpf: '12345678901', email: 'maria@example.test', team: { independent: true } }));
   assert.equal(closed.status, 403);
+});
+
+// --- painel /admin/equipes (src/lib/teamAdmin.ts e src/app/api/admin/teams/route.ts) ---
+function adminWithDb(rows) {
+  const db = { teams: rows.map((r) => ({ logoUrl: null, instagram: null, city: null, couponCode: null, isIndependent: false, mergedIntoId: null, ...r })), moved: [], updates: [] };
+  const prisma = {
+    team: {
+      findUnique: async ({ where }) => db.teams.find((t) => (where.id ? t.id === where.id : t.normalizedName === where.normalizedName)) ?? null,
+      create: async ({ data }) => { db.teams.push({ id: `t${db.teams.length}`, ...data }); return data; },
+      updateMany: async ({ where, data }) => {
+        const hits = db.teams.filter((t) => t.id === where.id && (!where.status || (where.status.not ? t.status !== where.status.not : t.status === where.status)) && (where.isIndependent === undefined || t.isIndependent === where.isIndependent));
+        hits.forEach((t) => Object.assign(t, data));
+        return { count: hits.length };
+      },
+      update: ({ where, data }) => ({ op: 'team.update', where, data }),
+    },
+    participant: { updateMany: (args) => ({ op: 'participant.updateMany', ...args }) },
+    $transaction: async (ops) => { db.updates.push(...ops); return ops; },
+  };
+  return { ...load('src/lib/teamAdmin.ts', { '@/lib/prisma': { prisma }, '@/lib/teamNames': names }), db };
+}
+const ADMIN_ROWS = [
+  { id: 'main', name: 'MP Fit', normalizedName: 'mpfit', status: 'APPROVED' },
+  { id: 'dup', name: 'Mp fit academia', normalizedName: 'mpfitacademia', status: 'NEW', instagram: 'mpfit', logoUrl: 'data:image/png;base64,AAAA' },
+  { id: 'ind', name: 'Independentes', normalizedName: 'independentes', status: 'APPROVED', isIndependent: true },
+];
+
+test('admin: juntar duplicata passa os atletas para a principal e herda logo e Instagram', async () => {
+  const { mergeTeams, db } = adminWithDb(ADMIN_ROWS);
+  assert.deepEqual(plain(await mergeTeams('dup', 'main')), { ok: true });
+  const [moveAthletes, markSource, updateTarget] = db.updates;
+  assert.deepEqual(plain(moveAthletes), { op: 'participant.updateMany', where: { teamId: 'dup' }, data: { teamId: 'main' } });
+  assert.equal(markSource.data.status, 'MERGED');
+  assert.equal(markSource.data.mergedIntoId, 'main');
+  assert.equal(updateTarget.data.logoUrl, 'data:image/png;base64,AAAA');
+  assert.equal(updateTarget.data.instagram, 'mpfit');
+  assert.equal(updateTarget.data.status, 'APPROVED');
+});
+
+test('admin: não junta com ela mesma nem os Independentes', async () => {
+  const { mergeTeams, db } = adminWithDb(ADMIN_ROWS);
+  assert.ok('error' in await mergeTeams('main', 'main'));
+  assert.ok('error' in await mergeTeams('ind', 'main'));
+  assert.ok('error' in await mergeTeams('main', 'nao-existe'));
+  assert.equal(db.updates.length, 0);
+});
+
+test('admin: renomear para nome de outra equipe pede para juntar; aprovar e logo', async () => {
+  const { updateTeam, approveTeam, setTeamLogo, createTeam, db } = adminWithDb(ADMIN_ROWS);
+  const clash = await updateTeam('dup', { name: 'MPFIT' });
+  assert.match(clash.error, /Juntar/);
+  assert.deepEqual(plain(await updateTeam('dup', { name: 'MP Fit Alegrete', city: ' Alegrete ', instagram: '@MPFitAlegrete' })), { ok: true });
+  assert.equal(db.teams[1].normalizedName, 'mpfitalegrete');
+  assert.equal(db.teams[1].city, 'Alegrete');
+  assert.equal(db.teams[1].instagram, 'mpfitalegrete');
+  assert.deepEqual(plain(await approveTeam('dup')), { ok: true });
+  assert.equal(db.teams[1].status, 'APPROVED');
+  assert.ok('error' in await setTeamLogo('main', 'https://site-externo.com/logo.png'));
+  assert.ok('error' in await setTeamLogo('main', 'data:image/svg+xml;base64,PHN2Zz4='));
+  assert.ok('error' in await setTeamLogo('main', `data:image/png;base64,${'A'.repeat(200001)}`));
+  assert.deepEqual(plain(await setTeamLogo('main', 'data:image/webp;base64,UklGRg==')), { ok: true });
+  assert.deepEqual(plain(await setTeamLogo('main', null)), { ok: true });
+  assert.ok('error' in await setTeamLogo('ind', 'data:image/png;base64,AAAA'));
+  assert.ok('error' in await createTeam({ name: 'mp fit' }));
+  assert.deepEqual(plain(await createTeam({ name: 'Box Fronteira', city: 'Uruguaiana' })), { ok: true });
+});
+
+test('admin: API recusa quem não é administrador', async () => {
+  const calls = [];
+  const route = (role) => load('src/app/api/admin/teams/route.ts', {
+    'next/server': { NextResponse: { json: (body, options) => ({ body, status: options?.status ?? 200 }) } },
+    'next/cache': { revalidatePath: (path) => calls.push(path) },
+    '@/lib/portalAuth': { getCurrentPortalUser: async () => (role ? { role } : null) },
+    '@/lib/teamAdmin': { approveTeam: async () => ({ ok: true }), createTeam: async () => ({ ok: true }), mergeTeams: async () => ({ ok: true }), setTeamLogo: async () => ({ ok: true }), updateTeam: async () => ({ ok: true }) },
+  });
+  const body = { json: async () => ({ action: 'approve', id: 'x' }) };
+  assert.equal((await route(null).POST(body)).status, 403);
+  assert.equal((await route('PARTICIPANT').POST(body)).status, 403);
+  assert.equal((await route('ADMIN').POST(body)).status, 200);
+  assert.deepEqual(calls, ['/ranking']);
+  assert.equal((await route('ADMIN').POST({ json: async () => ({ action: 'apagar', id: 'x' }) })).status, 400);
 });
