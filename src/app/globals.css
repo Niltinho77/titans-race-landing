@@ -50,12 +50,16 @@ body {
 .marquee-track {
   display: flex;
   width: max-content;
-  animation: marquee var(--marquee-duration, 28s) linear infinite;
+  /* Velocidade própria: style={{ animationDuration }} no elemento. Não usar var() aqui:
+     o minificador gera "var(...)linear" e o Safari do iPhone descarta a animação. */
+  animation: marquee 28s linear infinite;
   will-change: transform;
 }
 
-/* Pausa ao passar o mouse (para dar tempo de ler). */
-.marquee-pausable:hover .marquee-track { animation-play-state: paused; }
+/* Pausa ao passar o mouse (para dar tempo de ler). Só em mouse: no celular o toque deixaria a faixa presa. */
+@media (hover: hover) and (pointer: fine) {
+  .marquee-pausable:hover .marquee-track { animation-play-state: paused; }
+}
 
 @keyframes marquee {
   from { transform: translate3d(0, 0, 0); }

@@ -26,7 +26,7 @@ export async function RankingStrip() {
   const summary = top.map((row) => `${row.position}º ${row.name}, ${row.athletes} atletas`).join("; ");
   // Cada volta da faixa repete a lista 2x para cobrir telas largas mesmo com poucos colocados.
   const itemsPerLoop = (top.length + 1) * 2;
-  const trackStyle = { "--marquee-duration": `${itemsPerLoop * SECONDS_PER_ITEM}s` } as CSSProperties;
+  const trackStyle: CSSProperties = { animationDuration: `${itemsPerLoop * SECONDS_PER_ITEM}s` };
 
   const items = (
     <>
