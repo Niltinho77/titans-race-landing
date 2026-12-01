@@ -11,7 +11,8 @@ import {
 } from "@/config/lots";
 
 // Lotes com limite de vagas (`capacity`) que já completaram: conta atletas em pedidos pagos
-// (nos lotes de `capacityCounts`, se houver). Só confere os lotes dentro da própria janela.
+// (nos lotes de `capacityCounts`, se houver). Confere todos os lotes que ainda não terminaram,
+// porque um lote pode abrir antes da data quando o anterior esgota.
 // O pedido que pega as últimas vagas entra inteiro, mesmo passando do limite (ex.: 99 pagos
 // + um quarteto = 103); o lote fecha logo depois. Se o banco falhar, o lote segue aberto
 // (melhor vender alguns a mais do que travar o checkout).
@@ -19,7 +20,6 @@ export async function getSoldOutLotIds(now = Date.now()): Promise<LotId[]> {
   const limited = LOTS.filter(
     (lot) =>
       lot.capacity !== undefined &&
-      now >= Date.parse(lot.startsAt) &&
       now < Date.parse(lot.endsAt),
   );
   const soldOut: LotId[] = [];

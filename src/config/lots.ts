@@ -70,8 +70,9 @@ export const LOTS: Lot[] = [
     id: "lote1",
     name: "Lote 1",
     hook: "Presente de Natal",
-    periodLabel: "03/12 a 31/12",
-    lastDayLabel: "31/12",
+    periodLabel: "01/12 a 31/12", // abriu em 01/12, quando a Black Week completou as 100 vagas
+    lastDayLabel: "31/12 ou 100 vagas", // o que vier primeiro
+    capacity: 100,
     startsAt: "2026-12-03T00:00:00-03:00",
     endsAt: "2027-01-01T00:00:00-03:00",
     adultPrice: 14800,

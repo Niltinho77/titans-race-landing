@@ -124,6 +124,17 @@ test('Black Week fecha sozinha nas 100 vagas pagas (pré-venda + Black Week) e o
   assert.equal(full.order.ticketsAmount, 14800);
 });
 
+test('Lote 1 aberto antes da data (Black Week esgotada) também fecha nas 100 vagas e passa para o Lote 2', async () => {
+  const early = await run({ iso: '2026-12-01T18:00:00-03:00', cpfs: [ROOKIE], paidByLot: { preVendaVeteranos: 30, blackWeek: 70, lote1: 99 } });
+  assert.equal(early.order.lotId, 'lote1');
+  assert.equal(early.order.ticketsAmount, 14800);
+  const full = await run({ iso: '2026-12-01T18:00:00-03:00', cpfs: [ROOKIE], paidByLot: { preVendaVeteranos: 30, blackWeek: 70, lote1: 100 } });
+  assert.equal(full.order.lotId, 'lote2');
+  assert.equal(full.order.ticketsAmount, 16800);
+  const december = await run({ iso: '2026-12-20T10:00:00-03:00', cpfs: [ROOKIE], paidByLot: { lote1: 100 } });
+  assert.equal(december.order.lotId, 'lote2');
+});
+
 test('equipe do ranking vai para cada participante; sem escolha, fica sem equipe', async () => {
   const { response, order } = await run({ iso: '2026-12-10T10:00:00-03:00', modalityId: 'duplas', cpfs: [VETERAN, ROOKIE], teams: [{ teamId: 'team-a' }] });
   assert.equal(response.status, 200);
