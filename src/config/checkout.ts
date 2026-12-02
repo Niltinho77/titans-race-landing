@@ -51,6 +51,24 @@ export const MODALITIES: Modality[] = [
   },
 ];
 
+// Tamanhos da camiseta da inscrição (checkout e Portal do Atleta).
+export const TSHIRT_SIZES = [
+  "Camiseta PP",
+  "Camiseta P",
+  "Camiseta M",
+  "Camiseta G",
+  "Camiseta GG",
+  "Baby Look - PP",
+  "Baby Look - P",
+  "Baby Look - M",
+  "Baby Look - G",
+  "Baby Look - GG",
+  "Infantil 8",
+  "Infantil 10",
+  "Infantil 12",
+  "Infantil 14",
+];
+
 export type ExtraType = "camisa" | "luva" | "meia";
 
 export type ExtraConfig = {

@@ -183,7 +183,7 @@ export default async function MyRegistrationsPage() {
                     </div>
 
                     <span className="w-fit bg-orange-500 px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-black transition group-hover:bg-orange-400 sm:text-[11px] sm:tracking-[0.18em]">
-                      Abrir inscri&ccedil;&atilde;o
+                      Ver e editar
                     </span>
                   </div>
                 </Link>

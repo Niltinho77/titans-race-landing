@@ -22,6 +22,7 @@ import {
   ModalityId,
   calculatePaymentFee,
   getMaxInstallments,
+  TSHIRT_SIZES,
 } from "@/config/checkout";
 import { motion } from "framer-motion";
 import Link from "next/link";
@@ -114,22 +115,7 @@ function isValidEmail(value: string): boolean {
   return value.includes("@") && value.includes(".");
 }
 
-const DEFAULT_TSHIRT_SIZES = [
-  "Camiseta PP",
-  "Camiseta P",
-  "Camiseta M",
-  "Camiseta G",
-  "Camiseta GG",
-  "Baby Look - PP",
-  "Baby Look - P",
-  "Baby Look - M",
-  "Baby Look - G",
-  "Baby Look - GG",
-  "Infantil 8",
-  "Infantil 10",
-  "Infantil 12",
-  "Infantil 14",
-];
+const DEFAULT_TSHIRT_SIZES = TSHIRT_SIZES;
 
 
 function normalizeCoupon(code: string) {

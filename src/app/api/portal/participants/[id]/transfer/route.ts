@@ -8,6 +8,7 @@ import {
   requirePortalUser,
 } from "@/lib/portalAuth";
 import { sendPortalPasswordSetupEmail } from "@/lib/email";
+import { PORTAL_EDITS, isCurrentEditionOrder } from "@/lib/registrationChanges";
 
 export const runtime = "nodejs";
 
@@ -63,7 +64,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
 
   if (!changesAreOpen() && user.role !== "ADMIN") {
     return NextResponse.json(
-      { error: "O prazo para transferências pelo portal foi encerrado." },
+      { error: `O prazo para transferências pelo portal encerrou em ${PORTAL_EDITS.closesLabel}.` },
       { status: 403 }
     );
   }
@@ -88,6 +89,9 @@ export async function POST(req: NextRequest, { params }: Ctx) {
   if (!participant) {
     return NextResponse.json({ error: "Inscrição não encontrada." }, { status: 404 });
   }
+  if (user.role !== "ADMIN" && !isCurrentEditionOrder(participant.order.lotId)) {
+    return NextResponse.json({ error: "Inscrições de edições anteriores não podem ser transferidas." }, { status: 403 });
+  }
 
   const beforeJson = {
     fullName: participant.fullName,
@@ -103,12 +107,15 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     healthInfo: participant.healthInfo,
     orderId: participant.orderId,
     modalityId: participant.order.modalityId,
+    teamId: participant.teamId,
   };
+  // A pessoa nova escolhe a própria equipe no ranking: a do atleta anterior não vai junto.
+  const transferData = { ...parsed.data, teamId: null, teamJoinedAt: null };
 
   await prisma.$transaction([
     prisma.participant.update({
       where: { id },
-      data: parsed.data,
+      data: transferData,
     }),
     prisma.participantChangeLog.create({
       data: {
@@ -116,7 +123,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
         actorUserId: user.id,
         action: "PARTICIPANT_TRANSFER",
         beforeJson,
-        afterJson: parsed.data,
+        afterJson: transferData,
       },
     }),
   ]);

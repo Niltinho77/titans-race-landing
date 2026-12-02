@@ -4,6 +4,7 @@ import PortalHeader from "@/components/portal/PortalHeader";
 import EventCountdown from "@/components/portal/EventCountdown";
 import PortalDocuments from "@/components/portal/PortalDocuments";
 import PortalTeamCard from "@/components/portal/PortalTeamCard";
+import PortalModalityCard from "@/components/portal/PortalModalityCard";
 import { RANKING, teamChangeIsOpen } from "@/config/ranking";
 import { getModalityById } from "@/config/checkout";
 import { prisma } from "@/lib/prisma";
@@ -13,6 +14,15 @@ import {
   normalizeEmail,
   requirePortalUser,
 } from "@/lib/portalAuth";
+import {
+  PORTAL_EDITS,
+  TSHIRT_SIZES,
+  describeChange,
+  isCurrentEditionOrder,
+  modalityChangeOptions,
+  shirtChangeIsOpen,
+} from "@/lib/registrationChanges";
+import { NO_SHIRT_LABEL, getLotById } from "@/config/lots";
 import ParticipantPortalForm from "./ParticipantPortalForm";
 
 export const dynamic = "force-dynamic";
@@ -39,7 +49,7 @@ export default async function ParticipantPortalPage({ params }: PageProps) {
       ...(user.role === "ADMIN" ? {} : { email: normalizeEmail(user.email) }),
     },
     include: {
-      order: true,
+      order: { include: { _count: { select: { participants: true } } } },
       extras: true,
       team: { select: { name: true, logoUrl: true, isIndependent: true } },
       changeLogs: {
@@ -52,6 +62,15 @@ export default async function ParticipantPortalPage({ params }: PageProps) {
   if (!participant) notFound();
 
   const modality = getModalityById(participant.order.modalityId);
+  const currentEdition = isCurrentEditionOrder(participant.order.lotId);
+  const changesOpen = currentEdition && changesAreOpen();
+  const lot = getLotById(participant.order.lotId);
+  const modalityChange = modalityChangeOptions({
+    modalityId: participant.order.modalityId,
+    lotId: participant.order.lotId,
+    participantsInOrder: participant.order._count.participants,
+    birthDate: participant.birthDate,
+  });
 
   return (
     <main className="min-h-screen bg-black text-zinc-200">
@@ -111,12 +130,25 @@ export default async function ParticipantPortalPage({ params }: PageProps) {
           />
         </div>
 
+        {currentEdition && (
+          <div className="mb-5">
+            <PortalModalityCard
+              participantId={participant.id}
+              modality={{ id: participant.order.modalityId, name: modality?.name ?? participant.order.modalityId }}
+              change={modalityChange}
+              open={changesOpen}
+              closesLabel={PORTAL_EDITS.closesLabel}
+            />
+          </div>
+        )}
+
         <div className="grid gap-3 border border-white/10 bg-zinc-950 p-4 text-xs text-zinc-400 sm:p-5 md:grid-cols-2">
           <p className="break-all">
             Pedido: <span className="font-mono text-zinc-200">{participant.orderId}</span>
           </p>
           <p>
             Status: <span className="text-emerald-300">Pago</span>
+            {lot && <span className="text-zinc-500"> · {lot.name}</span>}
           </p>
           <p>
             CPF: <span className="font-mono text-zinc-200">{participant.cpf}</span>
@@ -142,8 +174,17 @@ export default async function ParticipantPortalPage({ params }: PageProps) {
         <div className="mt-5">
           <ParticipantPortalForm
             participantId={participant.id}
-            changesOpen={changesAreOpen()}
+            changesOpen={changesOpen}
+            closesLabel={PORTAL_EDITS.closesLabel}
+            shirt={{
+              open: shirtChangeIsOpen(participant.order, participant.tshirtSize),
+              closesLabel: PORTAL_EDITS.shirtClosesLabel,
+              sizes: TSHIRT_SIZES,
+              hasShirt: participant.tshirtSize !== NO_SHIRT_LABEL && Boolean(lot?.includesShirt),
+            }}
             initial={{
+              fullName: participant.fullName,
+              birthDate: participant.birthDate,
               phone: participant.phone,
               city: participant.city ?? "",
               state: participant.state ?? "",
@@ -161,19 +202,23 @@ export default async function ParticipantPortalPage({ params }: PageProps) {
               Hist&oacute;rico recente
             </p>
             <div className="mt-3 space-y-2 text-xs text-zinc-400">
-              {participant.changeLogs.map((log) => (
-                <p key={log.id}>
-                  {new Intl.DateTimeFormat("pt-BR", {
-                    timeZone: BRAZIL_TIME_ZONE,
-                    day: "2-digit",
-                    month: "2-digit",
-                    year: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  }).format(log.createdAt)}{" "}
-                  <span className="text-zinc-200">{log.action}</span>
-                </p>
-              ))}
+              {participant.changeLogs.map((log) => {
+                const { title, detail } = describeChange(log);
+                return (
+                  <p key={log.id}>
+                    {new Intl.DateTimeFormat("pt-BR", {
+                      timeZone: BRAZIL_TIME_ZONE,
+                      day: "2-digit",
+                      month: "2-digit",
+                      year: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    }).format(log.createdAt)}{" "}
+                    <span className="text-zinc-200">{title}</span>
+                    {detail && <span className="text-zinc-500"> · {detail}</span>}
+                  </p>
+                );
+              })}
             </div>
           </section>
         )}

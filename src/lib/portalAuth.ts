@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { portalEditsAreOpen } from "@/lib/registrationChanges";
 
 export const PORTAL_SESSION_COOKIE = "titans_portal_session";
 
@@ -168,19 +169,12 @@ export function portalBaseUrl() {
   );
 }
 
-// Bloqueio manual: com `true`, atletas não podem editar dados nem transferir inscrições
-// pelo portal (a modalidade nunca é alterável por lá). Admins continuam podendo.
-// Para reabrir, mude para `false` (o prazo de PORTAL_CHANGES_CLOSE_AT volta a valer).
-export const PORTAL_CHANGES_LOCKED = true;
+// Bloqueio manual: com `true`, atletas não podem editar dados, trocar modalidade nem transferir
+// inscrições pelo portal. Admins continuam podendo.
+// Com `false`, vale o prazo de PORTAL_EDITS (fechamento do último lote, em src/lib/registrationChanges.ts).
+export const PORTAL_CHANGES_LOCKED = false;
 
-export function changesAreOpen() {
+export function changesAreOpen(now = Date.now()) {
   if (PORTAL_CHANGES_LOCKED) return false;
-
-  const raw = process.env.PORTAL_CHANGES_CLOSE_AT?.trim();
-  if (!raw) return true;
-
-  const closeAt = new Date(raw);
-  if (Number.isNaN(closeAt.getTime())) return true;
-
-  return new Date() <= closeAt;
+  return portalEditsAreOpen(now);
 }

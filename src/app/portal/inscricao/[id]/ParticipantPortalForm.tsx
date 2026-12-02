@@ -1,8 +1,12 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 type ParticipantFormState = {
+  fullName: string;
+  birthDate: string;
+  tshirtSize: string;
   phone: string;
   city: string;
   state: string;
@@ -25,23 +29,29 @@ type TransferState = {
   termsAccepted: boolean;
 };
 
+// dd/mm/aaaa enquanto digita
+function formatBirthDate(value: string) {
+  const digits = value.replace(/\D/g, "").slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+}
+
 export default function ParticipantPortalForm({
   participantId,
   initial,
   changesOpen,
+  closesLabel,
+  shirt,
 }: {
   participantId: string;
-  initial: ParticipantFormState & { tshirtSize: string };
+  initial: ParticipantFormState;
   changesOpen: boolean;
+  closesLabel: string;
+  shirt: { open: boolean; closesLabel: string; sizes: string[]; hasShirt: boolean };
 }) {
-  const [form, setForm] = useState<ParticipantFormState>(() => ({
-    phone: initial.phone,
-    city: initial.city,
-    state: initial.state,
-    emergencyName: initial.emergencyName,
-    emergencyPhone: initial.emergencyPhone,
-    healthInfo: initial.healthInfo,
-  }));
+  const router = useRouter();
+  const [form, setForm] = useState<ParticipantFormState>(() => ({ ...initial }));
   const [transfer, setTransfer] = useState<TransferState>({
     fullName: "",
     cpf: "",
@@ -65,14 +75,16 @@ export default function ParticipantPortalForm({
     setError(null);
 
     try {
+      const { tshirtSize, ...rest } = form;
       const res = await fetch(`/api/portal/participants/${participantId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify(shirt.open ? { ...rest, tshirtSize } : rest),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) throw new Error(data?.error || "Falha ao salvar.");
       setMessage("Dados atualizados com sucesso.");
+      router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha ao salvar.");
     } finally {
@@ -110,20 +122,55 @@ export default function ParticipantPortalForm({
     <div className="space-y-5">
       {!changesOpen && (
         <div className="border border-yellow-500/30 bg-yellow-500/10 p-4 text-xs text-yellow-100">
-          O prazo para alterações pelo portal foi encerrado.
+          O prazo para alterações pelo portal encerrou em {closesLabel}. Para corrigir algo, fale com a organização.
         </div>
       )}
 
       <section className="border border-white/10 bg-zinc-950 p-4 sm:p-5">
         <p className="text-[10px] uppercase tracking-[0.22em] text-zinc-500 sm:text-[11px] sm:tracking-[0.25em]">
-          Dados editáveis
+          Meus dados
         </p>
+        {changesOpen && (
+          <p className="mt-2 text-xs text-zinc-400">
+            Pode corrigir até {closesLabel}. CPF e e-mail só com a organização.
+          </p>
+        )}
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <Field label="Nome completo" value={form.fullName} onChange={(v) => setForm({ ...form, fullName: v })} />
+          <Field
+            label="Data de nascimento"
+            value={form.birthDate}
+            onChange={(v) => setForm({ ...form, birthDate: formatBirthDate(v) })}
+            placeholder="dd/mm/aaaa"
+            inputMode="numeric"
+          />
           <Field label="Telefone / WhatsApp" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} />
           <Field label="Cidade" value={form.city} onChange={(v) => setForm({ ...form, city: v })} />
           <Field label="UF" value={form.state} onChange={(v) => setForm({ ...form, state: v.toUpperCase().slice(0, 2) })} />
-          <LockedShirtSize value={initial.tshirtSize} />
+          {shirt.open && changesOpen ? (
+            <label className="block text-xs text-zinc-400">
+              Tamanho da camiseta
+              <select
+                value={form.tshirtSize}
+                onChange={(event) => setForm({ ...form, tshirtSize: event.target.value })}
+                className="mt-1 w-full border border-white/10 bg-black/60 px-3 py-3 text-sm text-zinc-100 outline-none focus:border-orange-500 sm:py-2 sm:text-xs"
+              >
+                {!shirt.sizes.includes(form.tshirtSize) && <option value={form.tshirtSize}>{form.tshirtSize}</option>}
+                {shirt.sizes.map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+              <span className="mt-1 block text-xs text-zinc-500">Troca liberada até {shirt.closesLabel}, quando as camisetas vão para a fábrica.</span>
+            </label>
+          ) : (
+            <LockedShirtSize
+              value={initial.tshirtSize}
+              note={shirt.hasShirt ? `A troca de tamanho encerrou em ${shirt.closesLabel}, quando as camisetas foram para a fábrica.` : "Inscrição sem camiseta."}
+            />
+          )}
           <Field label="Contato de emergência" value={form.emergencyName} onChange={(v) => setForm({ ...form, emergencyName: v })} />
           <Field label="Telefone do contato" value={form.emergencyPhone} onChange={(v) => setForm({ ...form, emergencyPhone: v })} />
         </div>
@@ -153,18 +200,18 @@ export default function ParticipantPortalForm({
           Transferência de inscrição
         </p>
         <p className="mt-2 text-xs text-zinc-400">
-          A transferência mantém pedido, modalidade, pagamento, extras e tamanho da camiseta. Os dados do participante atual serão substituídos.
+          Passe a sua vaga para outra pessoa. A transferência mantém pedido, modalidade, pagamento, extras e tamanho da camiseta. Os dados do participante atual são substituídos e a nova pessoa escolhe a equipe dela no ranking.
         </p>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <Field label="Nome completo" value={transfer.fullName} onChange={(v) => setTransfer({ ...transfer, fullName: v })} />
           <Field label="CPF" value={transfer.cpf} onChange={(v) => setTransfer({ ...transfer, cpf: v })} />
-          <Field label="Data de nascimento" value={transfer.birthDate} onChange={(v) => setTransfer({ ...transfer, birthDate: v })} />
+          <Field label="Data de nascimento" value={transfer.birthDate} onChange={(v) => setTransfer({ ...transfer, birthDate: formatBirthDate(v) })} placeholder="dd/mm/aaaa" inputMode="numeric" />
           <Field label="Telefone / WhatsApp" value={transfer.phone} onChange={(v) => setTransfer({ ...transfer, phone: v })} />
           <Field label="E-mail" value={transfer.email} onChange={(v) => setTransfer({ ...transfer, email: v })} type="email" />
           <Field label="Cidade" value={transfer.city} onChange={(v) => setTransfer({ ...transfer, city: v })} />
           <Field label="UF" value={transfer.state} onChange={(v) => setTransfer({ ...transfer, state: v.toUpperCase().slice(0, 2) })} />
-          <LockedShirtSize value={initial.tshirtSize} />
+          <LockedShirtSize value={form.tshirtSize} note="A camiseta segue a da inscrição. Para trocar o tamanho, use Meus dados antes de transferir." />
           <Field label="Contato de emergência" value={transfer.emergencyName} onChange={(v) => setTransfer({ ...transfer, emergencyName: v })} />
           <Field label="Telefone do contato" value={transfer.emergencyPhone} onChange={(v) => setTransfer({ ...transfer, emergencyPhone: v })} />
         </div>
@@ -220,11 +267,15 @@ function Field({
   value,
   onChange,
   type = "text",
+  placeholder,
+  inputMode,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   type?: string;
+  placeholder?: string;
+  inputMode?: "numeric" | "tel" | "email" | "text";
 }) {
   return (
     <label className="block text-xs text-zinc-400">
@@ -232,6 +283,8 @@ function Field({
       <input
         type={type}
         value={value}
+        placeholder={placeholder}
+        inputMode={inputMode}
         onChange={(event) => onChange(event.target.value)}
         className="mt-1 w-full border border-white/10 bg-black/60 px-3 py-3 text-sm text-zinc-100 outline-none focus:border-orange-500 sm:py-2 sm:text-xs"
       />
@@ -239,16 +292,14 @@ function Field({
   );
 }
 
-function LockedShirtSize({ value }: { value: string }) {
+function LockedShirtSize({ value, note }: { value: string; note: string }) {
   return (
     <div className="text-xs text-zinc-400">
       Tamanho da camiseta
       <p className="mt-1 border border-white/10 bg-black/60 px-3 py-3 text-sm text-zinc-100 sm:py-2 sm:text-xs">
         {value}
       </p>
-      <p className="mt-1 text-xs text-yellow-100">
-        As alterações de tamanho de camiseta pelo portal foram encerradas.
-      </p>
+      <p className="mt-1 text-xs text-zinc-500">{note}</p>
     </div>
   );
 }
